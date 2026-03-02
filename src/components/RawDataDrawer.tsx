@@ -41,16 +41,17 @@ export default function RawDataDrawer() {
   };
 
   return (
-    <div className="border border-gray-200 rounded-xl">
+    <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-5 py-3 flex items-center justify-between text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors duration-150 rounded-xl"
+        className="w-full px-5 py-3 flex items-center justify-between text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500"
       >
         <span className="flex items-center gap-2">
           <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125v-3.75" />
           </svg>
           Raw Incident Data
+          <span className="text-[10px] font-normal text-gray-400 ml-1">({sections.length} sources)</span>
         </span>
         <ChevronIcon open={isOpen} />
       </button>
@@ -58,10 +59,10 @@ export default function RawDataDrawer() {
       {isOpen && (
         <div className="border-t border-gray-100">
           {sections.map((s) => (
-            <div key={s.key} className="border-b border-gray-50 last:border-0">
+            <div key={s.key} className="border-b border-gray-100 last:border-0">
               <button
                 onClick={() => toggleSection(s.key)}
-                className="w-full px-5 py-2.5 flex items-center gap-2 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors duration-150"
+                className="w-full px-5 py-2.5 flex items-center gap-2 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500"
               >
                 <ChevronIcon open={openSections.has(s.key)} />
                 {s.label}

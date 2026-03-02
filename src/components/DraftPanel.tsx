@@ -41,19 +41,22 @@ export default function DraftPanel({
 
   if (!update && !loading) {
     return (
-      <div className="border border-gray-200 rounded-xl p-8 text-center">
-        <div className="text-gray-400 mb-2">
-          <svg className="w-10 h-10 mx-auto" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
+      <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+        <div className="text-gray-300 mb-3">
+          <svg className="w-12 h-12 mx-auto" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
           </svg>
         </div>
-        <p className="text-sm text-gray-500">Click "Generate All Updates" or select a stage to generate a draft.</p>
+        <p className="text-sm font-medium text-gray-700 mb-1">No draft for {STAGE_LABELS[stage]} yet</p>
+        <p className="text-xs text-gray-400 max-w-xs mx-auto">
+          Click <span className="font-semibold text-emerald-600">"Generate All Updates"</span> above to create drafts for all four lifecycle stages at once.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className={`border rounded-xl transition-colors duration-150 ${isApproved ? 'border-emerald-300 ring-1 ring-emerald-100' : 'border-gray-200'}`}>
+    <div className={`bg-white border rounded-xl transition-all duration-150 ${isApproved ? 'border-emerald-300 ring-2 ring-emerald-50' : 'border-gray-200'}`}>
       {/* Header */}
       {update && (
         <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
@@ -62,6 +65,14 @@ export default function DraftPanel({
             <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${statusBadgeClass[stage]}`}>
               {STAGE_LABELS[stage]}
             </span>
+            {isApproved && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                </svg>
+                Approved
+              </span>
+            )}
           </div>
           <span className="text-xs text-gray-400 font-mono">{update.timestamp}</span>
         </div>
@@ -84,14 +95,22 @@ export default function DraftPanel({
             onChange={(e) => onEdit(e.target.value)}
             onBlur={() => setIsEditing(false)}
             autoFocus
-            className="w-full min-h-[200px] text-sm text-gray-800 leading-relaxed border border-gray-200 rounded-lg p-3 focus:outline-none focus:border-emerald-500 resize-y"
+            className="w-full min-h-[200px] text-sm text-gray-800 leading-relaxed border border-gray-200 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 resize-y transition-all duration-150"
           />
         ) : (
-          <div
-            onClick={() => setIsEditing(true)}
-            className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap cursor-text hover:bg-gray-50 rounded-lg p-1 -m-1 transition-colors duration-150 min-h-[100px]"
-          >
-            {editedMessage}
+          <div className="group relative">
+            <div
+              onClick={() => setIsEditing(true)}
+              className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap cursor-text rounded-lg p-2 -m-2 hover:bg-gray-50 transition-colors duration-150 min-h-[100px]"
+            >
+              {editedMessage}
+            </div>
+            <span className="absolute top-2 right-2 text-[10px] text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none flex items-center gap-1">
+              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
+              </svg>
+              Click to edit
+            </span>
           </div>
         )}
       </div>
@@ -103,7 +122,7 @@ export default function DraftPanel({
             <button
               onClick={onRegenerate}
               disabled={disabled}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182" />
@@ -112,14 +131,14 @@ export default function DraftPanel({
             </button>
             <button
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors duration-150"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300 transition-colors duration-150"
             >
               {copied ? (
                 <>
                   <svg className="w-3.5 h-3.5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                   </svg>
-                  Copied
+                  <span className="text-emerald-600">Copied!</span>
                 </>
               ) : (
                 <>
@@ -133,20 +152,25 @@ export default function DraftPanel({
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs text-gray-400">{editedMessage.length} chars</span>
-            <button
-              onClick={onApprove}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-lg transition-colors duration-150 ${
-                isApproved
-                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                  : 'text-emerald-700 border border-emerald-300 hover:bg-emerald-50'
-              }`}
-            >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-              </svg>
-              {isApproved ? 'Approved' : 'Approve'}
-            </button>
+            <span className="text-[10px] text-gray-400 font-mono tabular-nums">{editedMessage.length} chars</span>
+            {!isApproved ? (
+              <button
+                onClick={onApprove}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150 bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+                Approve
+              </button>
+            ) : (
+              <button
+                onClick={onApprove}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-lg transition-all duration-150 text-gray-500 border border-gray-200 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300"
+              >
+                Undo Approve
+              </button>
+            )}
           </div>
         </div>
       )}

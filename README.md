@@ -1,79 +1,104 @@
 # Incident Comms AI
 
-> Transform raw technical incident data into customer-facing status page updates — powered by GPT-4o.
+Transform raw technical incident data into polished, customer-facing status page updates.
 
-**Live Demo**: [incident-comms-ai.vercel.app](https://incident-comms-ai.vercel.app)
+**[Live Demo](https://incident-comms-ai.vercel.app)** — paste your OpenAI API key to try it.
 
 ---
 
-## What It Does
+## The Problem
 
-Operations teams drown in raw signals during incidents: logs, metrics, alerts, deployment histories, Slack threads. Customers just need clear, empathetic updates. This tool bridges the gap.
+During an incident, your engineers are deep in CloudWatch logs, Prometheus dashboards, PagerDuty alerts, Slack threads, and deployment histories. Meanwhile, customers are refreshing your status page wondering what's going on.
 
-**Input**: CloudWatch logs, Prometheus metrics, PagerDuty alerts, GitHub deployments, Slack threads
+Translating internal chaos into calm, professional, *leak-free* customer updates is surprisingly hard. One stray mention of "connection pool exhaustion" or "rds-prod-main" erodes trust instantly.
 
-**Output**: Professional status page updates across 4 lifecycle stages — Investigating → Identified → Monitoring → Resolved
+**This tool does that translation automatically** — across all four lifecycle stages of an incident.
 
-```
-Raw Technical Signals          Customer-Facing Communication
-┌──────────────────┐           ┌──────────────────────────────────┐
-│ "Connection       │           │ "We are currently investigating  │
-│  timeout to DB    │    AI     │  reports of slower than normal   │
-│  after 30000ms,   │ ───────► │  API response times. Our team   │
-│  pool 50/50"      │           │  is actively investigating."     │
-└──────────────────┘           └──────────────────────────────────┘
-```
+## How to Use It
+
+1. **Enter your OpenAI API key** in the top-right corner
+2. **Click "Generate All Updates"** — the tool creates drafts for Investigating → Identified → Monitoring → Resolved
+3. **Review each draft** — click the text to edit inline, tweak wording as needed
+4. **Check confidence scores** — the model self-assesses factual accuracy, tone, and internal leakage
+5. **Approve and copy** — one click to mark as approved, another to copy to your clipboard
+
+The tab auto-advances as each stage generates, so you can watch the drafts appear in real time.
 
 ---
 
 ## Architecture
 
+The key insight: **the generation step never sees raw incident data.**
+
 ```mermaid
-graph TB
-    subgraph Data Sources
+flowchart LR
+    subgraph sources [" "]
+        direction TB
         CW[CloudWatch Logs]
         PM[Prometheus Metrics]
-        PD[PagerDuty Incident]
-        GH[GitHub Deployments]
+        PD[PagerDuty Alert]
+        GH[GitHub Deploys]
         SL[Slack Thread]
     end
 
-    subgraph Step 1: Analysis
-        AC[assembleContext.ts<br/>Merge & format all sources]
-        AP[ANALYSIS_PROMPT<br/>Structured JSON schema]
-        AN[Internal Analysis<br/>Timeline, root cause,<br/>impact, severity]
+    subgraph step1 ["Step 1 · Analysis"]
+        AN["Structured JSON\ntimeline, root cause,\nimpact, severity"]
     end
 
-    subgraph Step 2: Generation
-        GP[SYSTEM_PROMPT<br/>Hard constraints + few-shot]
-        SI[Stage Instructions<br/>Investigating / Identified /<br/>Monitoring / Resolved]
-        SU[Status Update<br/>Customer-facing message +<br/>confidence scores]
+    subgraph step2 ["Step 2 · Generation"]
+        SU["Customer-facing\nstatus update"]
     end
 
-    subgraph Step 3: Validation
-        LD[Leakage Detector<br/>Regex scan for<br/>forbidden terms]
+    subgraph step3 ["Step 3 · Validation"]
+        LD["Leakage scan\n40+ forbidden terms"]
     end
 
-    CW & PM & PD & GH & SL --> AC
-    AC --> AP --> AN
-    AN --> GP
-    SI --> GP
-    GP --> SU --> LD
+    sources --> step1 --> step2 --> step3
 
-    style AN fill:#fef3c7,stroke:#d97706
-    style SU fill:#d1fae5,stroke:#059669
-    style LD fill:#fee2e2,stroke:#dc2626
+    style step1 fill:#fef3c7,stroke:#d97706,color:#92400e
+    style step2 fill:#d1fae5,stroke:#059669,color:#065f46
+    style step3 fill:#fee2e2,stroke:#dc2626,color:#991b1b
 ```
 
-### The Key Architectural Decision
+**Step 1** ingests all five raw data sources and produces a structured internal analysis (timeline, root cause, customer impact, severity, resolution). This happens once and is cached.
 
-**The generation step never sees raw incident data.** Step 1 produces a structured internal analysis. Step 2 receives *only* that analysis — never the raw logs, metrics, or Slack messages. This means the model physically cannot leak internal system names, engineer names, or technical details because they're not in its context window during generation.
+**Step 2** receives *only* the structured analysis — never the raw logs, metrics, or Slack messages. The model physically cannot leak internal details because they aren't in its context window. Stage-specific instructions guide the tone and content for each lifecycle phase.
+
+**Step 3** is a post-generation regex scanner that checks the output against 40+ forbidden terms (internal hostnames, engineer names, tool names, technical jargon). If anything slips through, the confidence score drops and a warning is surfaced for human review.
 
 This is enforced at the code level, not just in the prompt.
 
-### Leakage Detection
+---
 
-Even with architectural isolation, a post-generation regex scanner checks the output against 40+ forbidden terms (internal hostnames, engineer names, tool names, technical jargon). If any are detected, the confidence score drops and a warning is surfaced for human review.
+## What's Inside
+
+### Prompt Engineering
+
+- **Hard constraints** with explicit NEVER/ALWAYS rules for internal leakage prevention
+- **Bad-vs-good examples** showing exactly what leakage looks like and how to fix it
+- **4 few-shot examples** — one per lifecycle stage, modeled after real Abnormal status page updates
+- **Structured JSON output schema** for both the analysis and generation steps
+- **Self-assessment** — the model scores its own confidence on three dimensions
+
+### Frontend
+
+- Clean enterprise aesthetic — white cards on gray, emerald accents, Inter font
+- **Dynamic timeline** parsed from actual PagerDuty and GitHub deployment data
+- **Incident metadata** extracted from PagerDuty JSON, not hardcoded
+- **Inline editing** with click-to-edit and "Click to edit" hover hint
+- **Approve workflow** with visual state (emerald ring, header badge, undo)
+- **Progress bar** during generation showing step count (1 of 4, 2 of 4...)
+- **Internal analysis viewer** — collapsible panel showing the Step 1 output for transparency
+- **Token usage and cost tracking** in the footer
+- **Raw data inspector** — all 5 source files viewable in collapsible sections
+- Full keyboard navigation with focus-visible rings
+
+### API
+
+- Vercel serverless function proxying to OpenAI GPT-4o
+- API key passed via `x-api-key` header (reviewer can use their own key)
+- `temperature: 0.3` for consistency, `max_tokens: 2048`
+- CORS headers for local development
 
 ---
 
@@ -84,56 +109,28 @@ git clone https://github.com/dipampaul17/abnormal-th-pm.git
 cd abnormal-th-pm
 npm install
 
-# Terminal 1: API server (Vercel Functions locally)
+# Terminal 1 — API server
 npm run dev:api
 
-# Terminal 2: Frontend (Vite)
+# Terminal 2 — Frontend
 npm run dev
 ```
 
-Open **http://localhost:5173** and paste your OpenAI API key in the header.
-
----
-
-## How It Works
-
-### 1. Data Ingestion
-Five real incident data sources are bundled and assembled into a structured context string with PT timezone conversion.
-
-### 2. Two-Step Pipeline
-
-| Step | Input | Output | Model |
-|------|-------|--------|-------|
-| **Analysis** | All raw data (logs, metrics, alerts, deploys, Slack) | Structured JSON: timeline, root cause, impact, severity | GPT-4o |
-| **Generation** | Structured analysis only (no raw data) | Customer-facing status update + confidence scores | GPT-4o |
-
-### 3. Human-in-the-Loop
-- Edit any generated draft inline
-- Approve/reject each lifecycle stage independently
-- Regenerate individual stages
-- Copy to clipboard for publishing
-
-### 4. Confidence Scoring
-The model self-assesses three dimensions:
-- **Factual Accuracy** — does the update match what actually happened?
-- **Tone Alignment** — professional, empathetic, customer-focused?
-- **No Internal Leakage** — zero exposed internal details?
-
-Leakage detection can independently override this score downward.
+Open **http://localhost:5173** and enter your OpenAI API key in the header bar.
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|------------|
-| Frontend | React 19, TypeScript, Vite |
-| Styling | Tailwind CSS v4 (`@tailwindcss/vite` plugin) |
-| AI | OpenAI GPT-4o via serverless proxy |
-| API | Vercel Serverless Functions |
-| Font | Inter (Google Fonts) |
+| | |
+|---|---|
+| **Frontend** | React 19 · TypeScript · Vite |
+| **Styling** | Tailwind CSS v4 (`@tailwindcss/vite`) |
+| **AI** | OpenAI GPT-4o |
+| **API** | Vercel Serverless Functions |
+| **Font** | Inter via Google Fonts |
 
-**No AI frameworks.** No LangChain, no agents, no vector DB. Direct SDK calls with carefully engineered prompts.
+No LangChain. No agents framework. No vector DB. Direct SDK calls with carefully engineered prompts.
 
 ---
 
@@ -141,29 +138,29 @@ Leakage detection can independently override this score downward.
 
 ```
 ├── api/
-│   └── generate.ts          # Vercel serverless → OpenAI proxy
+│   └── generate.ts            Vercel serverless → OpenAI proxy
 ├── src/
 │   ├── components/
-│   │   ├── Layout.tsx        # Shell: nav bar, API key input, footer
-│   │   ├── IncidentHeader.tsx# Severity, metadata, "Generate All"
-│   │   ├── TimelineViz.tsx   # Dynamic timeline from PD + GitHub data
-│   │   ├── LifecycleNav.tsx  # 4-stage tab navigation
-│   │   ├── DraftPanel.tsx    # Editable draft + approve/copy/regen
-│   │   ├── ReasoningPanel.tsx# AI reasoning + internal analysis viewer
-│   │   ├── ConfidenceBar.tsx # 3 progress bars (accuracy/tone/leakage)
-│   │   ├── RawDataDrawer.tsx # Collapsible raw data inspector
-│   │   └── LoadingState.tsx  # Skeleton + spinner states
-│   ├── data/                 # 4 JSON files + Slack thread
+│   │   ├── Layout.tsx          Shell, nav bar, API key input, footer
+│   │   ├── IncidentHeader.tsx  Severity badge, metadata, Generate All CTA
+│   │   ├── TimelineViz.tsx     Dynamic timeline from PD + GitHub data
+│   │   ├── LifecycleNav.tsx    Four-stage tab navigation
+│   │   ├── DraftPanel.tsx      Editable draft with approve/copy/regen
+│   │   ├── ReasoningPanel.tsx  AI reasoning + internal analysis viewer
+│   │   ├── ConfidenceBar.tsx   Three confidence progress bars
+│   │   ├── RawDataDrawer.tsx   Collapsible raw data inspector
+│   │   └── LoadingState.tsx    Progress bar with step counter
+│   ├── data/                   4 JSON files + Slack thread
 │   ├── hooks/
-│   │   └── useGenerate.ts    # State management + generation orchestration
+│   │   └── useGenerate.ts      State management + generation orchestration
 │   ├── lib/
-│   │   ├── assembleContext.ts# Merges all data sources into prompt string
-│   │   ├── generateComms.ts  # 2-step pipeline + leakage detection
-│   │   ├── incidentMeta.ts   # Parses PD/GitHub for timeline + metadata
-│   │   └── prompts.ts        # System prompt, analysis prompt, stage instructions
-│   ├── types.ts              # All TypeScript interfaces
-│   ├── App.tsx               # Main layout composition
-│   └── main.tsx              # Entry point
+│   │   ├── assembleContext.ts  Merges all data sources with TZ conversion
+│   │   ├── generateComms.ts   Two-step pipeline + leakage detection
+│   │   ├── incidentMeta.ts    Parses PD/GitHub for timeline + metadata
+│   │   └── prompts.ts         System prompt, analysis prompt, stage instructions
+│   ├── types.ts               TypeScript interfaces
+│   ├── App.tsx                 Main composition
+│   └── main.tsx               Entry point
 ├── .env.example
 └── package.json
 ```
@@ -173,9 +170,8 @@ Leakage detection can independently override this score downward.
 ## Deploy
 
 ```bash
-npm i -g vercel
 vercel --prod
 vercel env add OPENAI_API_KEY
 ```
 
-Or connect the GitHub repo to Vercel for automatic deployments.
+Or connect the GitHub repo to Vercel for automatic deploys on push.
