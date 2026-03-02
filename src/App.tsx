@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { LifecycleStage } from './types';
 import { STAGES } from './types';
 import { useGenerate } from './hooks/useGenerate';
@@ -31,11 +31,18 @@ export default function App() {
     tokenUsage,
   } = useGenerate();
 
-  // Auto-follow loading stage so user sees each draft as it completes
+  // Auto-follow loading stage so user sees each draft as it completes.
+  // When generation finishes (loadingStage goes null), reset to first
+  // tab so the reviewer naturally starts from Investigating.
+  const prevLoadingStage = useRef(loadingStage);
   useEffect(() => {
     if (loadingStage) {
       setActiveStage(loadingStage);
+    } else if (prevLoadingStage.current !== null) {
+      // Generation just finished — reset to Investigating for review
+      setActiveStage('investigating');
     }
+    prevLoadingStage.current = loadingStage;
   }, [loadingStage]);
 
   const currentUpdate = updates[activeStage];

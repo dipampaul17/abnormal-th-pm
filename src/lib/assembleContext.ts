@@ -4,16 +4,19 @@ import pagerdutyIncident from '../data/pagerduty_incident.json';
 import githubDeployments from '../data/github_deployments.json';
 import { slackThread } from '../data/incidentContext';
 
-function utcToPT(iso: string): string {
+// Data timestamps use Z suffix but represent Pacific Time (the Slack thread
+// confirms "2:23 PM Pacific Time" = 2025-01-15T14:23:00Z). Format in UTC
+// to preserve literal hour values, then label as PT.
+function toPT(iso: string): string {
   return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles',
+    timeZone: 'UTC',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-  }).format(new Date(iso));
+  }).format(new Date(iso)) + ' PT';
 }
 
 export function assembleIncidentContext(): string {
@@ -27,20 +30,20 @@ Title: ${pd.title}
 Severity: ${pd.severity}
 Status: ${pd.status}
 Service: ${pd.service}
-Created: ${utcToPT(pd.created_at)}
-Acknowledged: ${utcToPT(pd.acknowledged_at)}
-Resolved: ${utcToPT(pd.resolved_at)}
+Created: ${toPT(pd.created_at)}
+Acknowledged: ${toPT(pd.acknowledged_at)}
+Resolved: ${toPT(pd.resolved_at)}
 Assigned To: ${pd.assigned_to}
 
 Timeline:
-${pd.timeline.map((e) => `  [${utcToPT(e.timestamp)}] (${e.type}) ${e.message}`).join('\n')}`);
+${pd.timeline.map((e) => `  [${toPT(e.timestamp)}] (${e.type}) ${e.message}`).join('\n')}`);
 
   // CloudWatch Logs
   sections.push(`=== CloudWatch Logs ===
 ${cloudwatchLogs.logs
   .map(
     (l) =>
-      `[${utcToPT(l.timestamp)}] ${l.level} (${l.service}): ${l.message}
+      `[${toPT(l.timestamp)}] ${l.level} (${l.service}): ${l.message}
   Context: ${JSON.stringify(l.context)}`
   )
   .join('\n')}`);
@@ -51,7 +54,7 @@ ${prometheusMetrics.metrics
   .map((m) => {
     const label = `${m.metric_name} [${Object.entries(m.labels).map(([k, v]) => `${k}=${v}`).join(', ')}]`;
     const vals = m.values
-      .map((v) => `  ${utcToPT(v.timestamp)}: ${v.value}`)
+      .map((v) => `  ${toPT(v.timestamp)}: ${v.value}`)
       .join('\n');
     return `${label}\n${vals}`;
   })
@@ -62,7 +65,7 @@ ${prometheusMetrics.metrics
 ${githubDeployments.deployments
   .map(
     (d) =>
-      `[${utcToPT(d.timestamp)}] ${d.service} — PR #${d.pr_number}: ${d.title}
+      `[${toPT(d.timestamp)}] ${d.service} — PR #${d.pr_number}: ${d.title}
   Author: ${d.author}
   Description: ${d.description}${d.diff_snippet ? `\n  Diff: ${d.diff_snippet}` : ''}`
   )

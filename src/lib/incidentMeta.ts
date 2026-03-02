@@ -2,9 +2,12 @@ import pagerdutyIncident from '../data/pagerduty_incident.json';
 import githubDeployments from '../data/github_deployments.json';
 import type { IncidentMeta } from '../types';
 
-function utcToPTShort(iso: string): string {
+// The incident data uses ISO timestamps with Z suffix, but the values
+// represent Pacific Time (confirmed by Slack thread: "2:23 PM Pacific Time"
+// matches 2025-01-15T14:23:00Z). Format in UTC to preserve literal hours.
+function toPTShort(iso: string): string {
   return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles',
+    timeZone: 'UTC',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -13,9 +16,9 @@ function utcToPTShort(iso: string): string {
   }).format(new Date(iso));
 }
 
-function utcToTime(iso: string): string {
+function toPTTime(iso: string): string {
   return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles',
+    timeZone: 'UTC',
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
@@ -32,8 +35,8 @@ export function getIncidentMeta(): IncidentMeta {
     id: pd.id,
     severity: pd.severity,
     service: 'API',
-    started_at: utcToPTShort(pd.created_at),
-    resolved_at: utcToPTShort(pd.resolved_at),
+    started_at: toPTShort(pd.created_at) + ' PT',
+    resolved_at: toPTShort(pd.resolved_at) + ' PT',
     duration_minutes: Math.round(durationMs / 60000),
   };
 }
@@ -54,7 +57,7 @@ export function getTimelineEvents(): TimelineEvent[] {
   );
   if (causeDeploy) {
     events.push({
-      time: utcToTime(causeDeploy.timestamp),
+      time: toPTTime(causeDeploy.timestamp),
       label: 'Deploy',
       color: 'bg-blue-500',
       ring: 'ring-blue-100',
@@ -66,7 +69,7 @@ export function getTimelineEvents(): TimelineEvent[] {
   const trigger = pd.timeline.find((e) => e.type === 'trigger');
   if (trigger) {
     events.push({
-      time: utcToTime(trigger.timestamp),
+      time: toPTTime(trigger.timestamp),
       label: 'Alert',
       color: 'bg-rose-500',
       ring: 'ring-rose-100',
@@ -77,7 +80,7 @@ export function getTimelineEvents(): TimelineEvent[] {
   const ack = pd.timeline.find((e) => e.type === 'acknowledge');
   if (ack) {
     events.push({
-      time: utcToTime(ack.timestamp),
+      time: toPTTime(ack.timestamp),
       label: 'Acknowledged',
       color: 'bg-amber-500',
       ring: 'ring-amber-100',
@@ -90,7 +93,7 @@ export function getTimelineEvents(): TimelineEvent[] {
   );
   if (rollback) {
     events.push({
-      time: utcToTime(rollback.timestamp),
+      time: toPTTime(rollback.timestamp),
       label: 'Fix Deployed',
       color: 'bg-emerald-500',
       ring: 'ring-emerald-100',
@@ -101,7 +104,7 @@ export function getTimelineEvents(): TimelineEvent[] {
   const resolve = pd.timeline.find((e) => e.type === 'resolve');
   if (resolve) {
     events.push({
-      time: utcToTime(resolve.timestamp),
+      time: toPTTime(resolve.timestamp),
       label: 'Resolved',
       color: 'bg-emerald-600',
       ring: 'ring-emerald-100',
