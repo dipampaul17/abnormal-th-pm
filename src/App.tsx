@@ -28,6 +28,7 @@ export default function App() {
     setEditedMessage,
     approveStage,
     analysis,
+    tokenUsage,
   } = useGenerate();
 
   const currentUpdate = updates[activeStage];
@@ -36,7 +37,7 @@ export default function App() {
   const noApiKey = !apiKey.trim();
 
   return (
-    <Layout apiKey={apiKey} onApiKeyChange={setApiKey}>
+    <Layout apiKey={apiKey} onApiKeyChange={setApiKey} tokenUsage={tokenUsage}>
       <div className="space-y-6">
         <IncidentHeader
           onGenerateAll={generateAll}

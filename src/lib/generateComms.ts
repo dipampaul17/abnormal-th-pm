@@ -20,21 +20,23 @@ const FORBIDDEN_TERMS = [
   '12345', '12340', '12347',
 ];
 
-export interface LeakageWarning {
-  term: string;
-  position: number;
+export interface TokenUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
 }
 
-function detectLeakage(message: string): LeakageWarning[] {
+let totalUsage: TokenUsage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+
+function detectLeakage(message: string): string[] {
   const lower = message.toLowerCase();
-  const warnings: LeakageWarning[] = [];
+  const found: string[] = [];
   for (const term of FORBIDDEN_TERMS) {
-    const idx = lower.indexOf(term.toLowerCase());
-    if (idx !== -1) {
-      warnings.push({ term, position: idx });
+    if (lower.includes(term.toLowerCase())) {
+      found.push(term);
     }
   }
-  return warnings;
+  return found;
 }
 
 function parseJSON(raw: string): unknown {
@@ -60,11 +62,16 @@ function parseJSON(raw: string): unknown {
   throw new Error('Failed to parse JSON from response');
 }
 
+interface APIResponse {
+  content: string;
+  usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+}
+
 async function callAPI(
   system: string,
   userMessage: string,
   apiKey?: string
-): Promise<string> {
+): Promise<APIResponse> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (apiKey) {
     headers['x-api-key'] = apiKey;
@@ -85,21 +92,30 @@ async function callAPI(
   }
 
   const data = await res.json();
-  return data.content;
+
+  if (data.usage) {
+    totalUsage = {
+      prompt_tokens: totalUsage.prompt_tokens + (data.usage.prompt_tokens || 0),
+      completion_tokens: totalUsage.completion_tokens + (data.usage.completion_tokens || 0),
+      total_tokens: totalUsage.total_tokens + (data.usage.total_tokens || 0),
+    };
+  }
+
+  return data;
 }
 
 async function getAnalysis(apiKey?: string): Promise<string> {
   if (cachedAnalysis) return cachedAnalysis;
 
   const context = assembleIncidentContext();
-  const raw = await callAPI(
+  const resp = await callAPI(
     ANALYSIS_PROMPT,
     `Analyze this incident data and return the structured JSON analysis:\n\n${context}`,
     apiKey
   );
 
-  cachedAnalysis = raw;
-  return raw;
+  cachedAnalysis = resp.content;
+  return resp.content;
 }
 
 export async function generateStatusUpdate(
@@ -107,21 +123,17 @@ export async function generateStatusUpdate(
   apiKey?: string
 ): Promise<StatusUpdate> {
   const analysis = await getAnalysis(apiKey);
-
-  // Generation step receives ONLY the analysis — never raw data
   const { system, user } = buildGenerationPrompt(stage, analysis);
 
-  const raw = await callAPI(system, user, apiKey);
-  const parsed = parseJSON(raw) as StatusUpdate;
+  const resp = await callAPI(system, user, apiKey);
+  const parsed = parseJSON(resp.content) as StatusUpdate;
 
   parsed.status = stage;
 
-  // Post-generation leakage detection
-  const warnings = detectLeakage(parsed.message);
-  if (warnings.length > 0) {
-    const leaked = warnings.map((w) => w.term).join(', ');
+  const leaked = detectLeakage(parsed.message);
+  if (leaked.length > 0) {
     parsed.confidence.no_internal_leakage = Math.max(0, parsed.confidence.no_internal_leakage - 0.3);
-    parsed.reasoning += ` [LEAKAGE WARNING: Detected forbidden terms: ${leaked}. Review and edit before publishing.]`;
+    parsed.reasoning += ` [LEAKAGE WARNING: Detected forbidden terms: ${leaked.join(', ')}. Review before publishing.]`;
   }
 
   return parsed;
@@ -131,6 +143,11 @@ export function getAnalysisCache(): string | null {
   return cachedAnalysis;
 }
 
+export function getTokenUsage(): TokenUsage {
+  return { ...totalUsage };
+}
+
 export function clearAnalysisCache() {
   cachedAnalysis = null;
+  totalUsage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 }

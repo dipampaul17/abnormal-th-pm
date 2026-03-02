@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef } from 'react';
 import type { LifecycleStage, StatusUpdate } from '../types';
 import { STAGES } from '../types';
-import { generateStatusUpdate, clearAnalysisCache, getAnalysisCache } from '../lib/generateComms';
+import { generateStatusUpdate, clearAnalysisCache, getAnalysisCache, getTokenUsage } from '../lib/generateComms';
+import type { TokenUsage } from '../lib/generateComms';
 
 export function useGenerate() {
   const [updates, setUpdates] = useState<Record<LifecycleStage, StatusUpdate | null>>({
@@ -27,6 +28,7 @@ export function useGenerate() {
   const [error, setError] = useState<string | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [analysis, setAnalysis] = useState<string | null>(null);
+  const [tokenUsage, setTokenUsage] = useState<TokenUsage>({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
   const isGenerating = useRef(false);
 
   const generate = useCallback(
@@ -42,6 +44,7 @@ export function useGenerate() {
         setEditedMessages((prev) => ({ ...prev, [stage]: update.message }));
         setApproved((prev) => ({ ...prev, [stage]: false }));
         setAnalysis(getAnalysisCache());
+        setTokenUsage(getTokenUsage());
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Generation failed');
       } finally {
@@ -67,6 +70,7 @@ export function useGenerate() {
         setEditedMessages((prev) => ({ ...prev, [stage]: update.message }));
         setApproved((prev) => ({ ...prev, [stage]: false }));
         setAnalysis(getAnalysisCache());
+        setTokenUsage(getTokenUsage());
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Generation failed');
         setLoading(false);
@@ -102,5 +106,6 @@ export function useGenerate() {
     setEditedMessage,
     approveStage,
     analysis,
+    tokenUsage,
   };
 }
